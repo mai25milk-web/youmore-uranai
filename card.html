@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>今日のどうぶつ占いカード｜YOU+MORE!</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Kaisei+Decol:wght@700&display=swap">
+<style>
+  body{margin:0;background:#FFFBF2;color:#3A2E22;font-family:"Zen Maru Gothic",sans-serif;font-weight:700}
+  .wrap{max-width:520px;margin:0 auto;padding:20px 16px 48px;text-align:center}
+  #card{width:100%;height:auto;display:block;border-radius:14px;box-shadow:0 8px 24px rgba(168,129,58,.22);background:#FFFBF2}
+  .hint{font-size:14px;color:#7A6A58;margin:12px 0 0;line-height:1.8}
+  .btn{display:block;width:100%;margin-top:12px;border:0;cursor:pointer;background:#A8813A;color:#fff;font:inherit;font-weight:900;font-size:17px;padding:14px;border-radius:999px;text-decoration:none;box-sizing:border-box;text-align:center}
+  .btn:hover{filter:brightness(1.08)}
+  .btn:focus-visible{outline:3px solid #3A2E22;outline-offset:3px}
+  .btn.ghost{background:#fff;color:#A8813A;border:2px solid #C9A253}
+  .btn.x{background:#000}
+  .btn.th{background:#101010}
+  .btn.sub{background:#fff;color:#7A6A58;border:2px solid #E3DACB;font-size:15px;padding:12px}
+  .step{margin-top:26px;text-align:left;background:#fff;border:1.5px solid #F0E6D2;border-radius:18px;padding:16px 18px}
+  .step h2{font-size:15px;font-weight:900;color:#A8813A;margin:0 0 6px;letter-spacing:.04em}
+  .step p{margin:0;font-size:14px;color:#7A6A58;line-height:1.85}
+  .num{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#C9A253;color:#fff;font-size:13px;font-weight:900;margin-right:6px;vertical-align:-4px}
+  .err{padding:40px 0;line-height:2}
+  a{color:#A8813A}
+  .copied{font-size:14px;color:#A8813A;margin-top:8px;height:1.2em}
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <img id="card" alt="今日のどうぶつ占いカード">
+  <p class="hint">スマホは画像を長押しでも保存できます。</p>
+
+  <div class="step">
+    <h2>シェアのしかた</h2>
+    <p><span class="num">1</span>まず「画像を保存する」を押す<br>
+    <span class="num">2</span>X か Threads のボタンを押す（文章が入った状態で開きます）<br>
+    <span class="num">3</span>投稿画面で、保存した画像を添える</p>
+  </div>
+
+  <a class="btn" id="save" download="youmore-dobutsu-uranai.png">① 画像を保存する</a>
+  <a class="btn x" id="toX" target="_blank" rel="noopener">② Xに投稿する</a>
+  <a class="btn th" id="toTh" target="_blank" rel="noopener">② Threadsに投稿する</a>
+  <button class="btn sub" id="copyTxt" type="button">投稿文だけコピーする</button>
+  <p class="copied" id="copied" role="status" aria-live="polite"></p>
+  <button class="btn sub" id="share" type="button" hidden>その他でシェア（LINEなど）</button>
+
+  <a class="btn ghost" id="item" target="_blank" rel="noopener">この子の商品を見る</a>
+  <p class="hint"><a href="./">どうぶつ占いのページへ</a></p>
+</div>
+
+<script>
+// ?n=1〜10&m=今日の言葉&a=ラッキーアクション （AIが作るリンク。日本語のままで可）
+const SITE = "https://mai25milk-web.github.io/youmore-uranai/";
+const TAGS = "#ユーモアどうぶつ占い #YOUMORE";
+
+const ANIMALS = [
+  null,
+  { id:"panda",    name:"パンダ",     url:"https://www.felissimo.co.jp/youmore/318404.html" },
+  { id:"azarashi", name:"アザラシ",   url:"https://www.felissimo.co.jp/youmore/blog/main01/seal/post-215/" },
+  { id:"rakko",    name:"ラッコ",     url:"https://www.felissimo.co.jp/youmore/blog/main01/animal/post-359/" },
+  { id:"manul",    name:"マヌルネコ", url:"https://www.felissimo.co.jp/youmore/blog/main01/animal/ymblg_754578/" },
+  { id:"hitsuji",  name:"羊",         url:"https://www.felissimo.co.jp/youmore/blog/main01/collaboration/post-321/" },
+  { id:"beaver",   name:"ビーバー",   url:"https://www.felissimo.co.jp/youmore/350939.html" },
+  { id:"anaguma",  name:"アナグマ",   url:"https://www.felissimo.co.jp/youmore/blog/main01/collaboration/ymblg_717325/" },
+  { id:"hamster",  name:"ハムスター", url:"https://www.felissimo.co.jp/youmore/608809.html" },
+  { id:"inko",     name:"インコ",     url:"https://www.felissimo.co.jp/youmore/blog/main01/bird/ymblg_446175/" },
+  { id:"manbou",   name:"マンボウ",   url:"https://www.felissimo.co.jp/youmore/blog/main01/collaboration/ymblg_728388_725685/" },
+];
+
+const q = new URLSearchParams(location.search);
+let n = parseInt(q.get("n"), 10);
+if (!(n >= 1 && n <= 10)) n = ANIMALS.findIndex(x => x && x.name === (q.get("name") || "").trim());
+const msg = (q.get("m") || "").trim().slice(0, 140);
+const act = (q.get("a") || "").trim().slice(0, 40);
+
+const GOLD = "#B8903F", GOLD_D = "#A8813A", INK = "#3A2E22", CREAM = "#FFFBF2";
+const W = 1080, H = 1080;
+
+function todayJST(){
+  const p = Object.fromEntries(new Intl.DateTimeFormat("ja-JP", { timeZone:"Asia/Tokyo", month:"numeric", day:"numeric", weekday:"short" })
+    .formatToParts(new Date()).map(x => [x.type, x.value]));
+  return `${p.month}月${p.day}日(${p.weekday})の運勢`;
+}
+function star(c, x, y, r){
+  c.beginPath();
+  for (let i = 0; i < 8; i++){
+    const a = Math.PI / 4 * i - Math.PI / 2, rr = i % 2 ? r * .28 : r;
+    c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  c.closePath(); c.fill();
+}
+function rrect(c, x, y, w, h, r){ c.beginPath(); c.roundRect(x, y, w, h, r); }
+function ribbon(c, cx, y, w, h, fill){
+  const x = cx - w / 2, t = 34;
+  c.fillStyle = fill; c.strokeStyle = GOLD; c.lineWidth = 2.5;
+  for (const s of [-1, 1]){ // 両端のしっぽ
+    const ex = s < 0 ? x - t : x + w + t, ix = s < 0 ? x + 10 : x + w - 10;
+    c.beginPath(); c.moveTo(ix, y + 14); c.lineTo(ex, y + 14); c.lineTo(ex + s * -22, y + 14 + h / 2); c.lineTo(ex, y + h + 14); c.lineTo(ix, y + h + 14); c.closePath(); c.fill(); c.stroke();
+  }
+  rrect(c, x, y, w, h, 10); c.fill(); c.stroke();
+}
+// 日本語は1文字ずつ折り返す（行頭に句読点を置かない）
+function wrap(c, text, maxW){
+  const lines = [];
+  for (const para of text.split(/\n/)){
+    let line = "";
+    for (const ch of para){
+      if (c.measureText(line + ch).width > maxW && line){
+        if (/^[、。！？」）〜♪!?…ーぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮ]$/.test(ch)){ line += ch; continue; }
+        lines.push(line); line = ch;
+      } else line += ch;
+    }
+    if (line) lines.push(line);
+  }
+  return lines;
+}
+function fitText(c, text, maxW, maxLines, size, min, weight){
+  for (let s = size; s >= min; s -= 2){
+    c.font = `${weight} ${s}px "Zen Maru Gothic"`;
+    const lines = wrap(c, text, maxW);
+    if (lines.length <= maxLines) return { lines, s };
+  }
+  c.font = `${weight} ${min}px "Zen Maru Gothic"`;
+  return { lines: wrap(c, text, maxW).slice(0, maxLines), s: min };
+}
+
+async function draw(animal, photo){
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const c = cv.getContext("2d");
+  c.textAlign = "center"; c.textBaseline = "middle";
+
+  // 地と枠
+  const g = c.createRadialGradient(W / 2, H / 2, 80, W / 2, H / 2, 760);
+  g.addColorStop(0, "#FFFDF6"); g.addColorStop(1, "#FAF1DC");
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.strokeStyle = GOLD; c.lineWidth = 4; rrect(c, 26, 26, W - 52, H - 52, 24); c.stroke();
+  c.lineWidth = 1.6; rrect(c, 42, 42, W - 84, H - 84, 16); c.stroke();
+
+  // キラキラ
+  c.fillStyle = "#D8B66A";
+  [[96,110,14],[990,96,16],[150,250,10],[930,250,12],[70,560,12],[1010,560,10],[530,560,10],[90,850,10],[1000,840,14],[540,820,9]]
+    .forEach(([x, y, r]) => star(c, x, y, r));
+
+  // YOU+MORE!
+  c.fillStyle = GOLD_D; c.font = `900 26px "Zen Maru Gothic"`;
+  c.letterSpacing = "6px"; c.fillText("YOU+MORE!", W / 2, 78); c.letterSpacing = "0px";
+
+  // 見出し＋三日月
+  const tg = c.createLinearGradient(0, 110, 0, 210);
+  tg.addColorStop(0, "#D9B565"); tg.addColorStop(1, "#A07A32");
+  c.fillStyle = tg; c.font = `700 100px "Kaisei Decol"`;
+  c.fillText("どうぶつ占い", W / 2 - 30, 158);
+  const mc = document.createElement("canvas"); mc.width = mc.height = 100;
+  const m = mc.getContext("2d"); m.fillStyle = "#C9A253";
+  m.beginPath(); m.arc(50, 50, 40, 0, Math.PI * 2); m.fill();
+  m.globalCompositeOperation = "destination-out"; m.beginPath(); m.arc(32, 38, 36, 0, Math.PI * 2); m.fill();
+  c.drawImage(mc, 830, 108);
+
+  // 日付リボン
+  ribbon(c, W / 2, 222, 460, 62, "#FFF6E0");
+  c.fillStyle = INK; c.font = `900 34px "Zen Maru Gothic"`; c.fillText(todayJST(), W / 2, 254);
+
+  // 左：商品写真と名前
+  const S = 420, px = 80, py = 350, cx = px + S / 2;
+  c.fillStyle = GOLD_D; c.font = `700 24px "Zen Maru Gothic"`; c.fillText("今日のラッキーどうぶつは", cx, 326);
+  c.save(); c.shadowColor = "rgba(168,129,58,.35)"; c.shadowBlur = 34; c.fillStyle = "#fff";
+  rrect(c, px, py, S, S, 34); c.fill(); c.restore();
+  if (photo){
+    c.save(); rrect(c, px, py, S, S, 34); c.clip(); c.drawImage(photo, px, py, S, S); c.restore();
+  } else {
+    c.save(); c.fillStyle = "#F4EEDF"; rrect(c, px, py, S, S, 34); c.fill();
+    c.fillStyle = "#B9A77F"; c.font = `700 26px "Zen Maru Gothic"`;
+    c.fillText("商品写真", cx, py + S / 2 - 18);
+    c.fillText(`img/uranai/card/${animal.id}.jpg`, cx, py + S / 2 + 22);
+    c.restore();
+  }
+  c.strokeStyle = GOLD; c.lineWidth = 4; rrect(c, px, py, S, S, 34); c.stroke();
+  ribbon(c, cx, 776, 340, 70, "#DDEDF8");
+  const nameSize = animal.name.length > 4 ? 40 : 48;
+  c.fillStyle = INK; c.font = `900 ${nameSize}px "Zen Maru Gothic"`; c.fillText(animal.name, cx, 812);
+
+  // 右：言葉
+  const bx = 548, by = 300, bw = W - 80 - bx, bh = 540;
+  c.fillStyle = "#FFFFFF"; c.strokeStyle = GOLD; c.lineWidth = 2.5; rrect(c, bx, by, bw, bh, 24); c.fill(); c.stroke();
+  c.fillStyle = GOLD_D; c.font = `900 26px "Zen Maru Gothic"`; c.fillText("今のあなたに届けたい言葉", bx + bw / 2, by + 44);
+  c.strokeStyle = "#E6D3A6"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(bx + 40, by + 74); c.lineTo(bx + bw - 40, by + 74); c.stroke();
+  const t = fitText(c, msg || "今日もあなたらしく、いい一日を。", bw - 64, 7, 36, 24, 700);
+  c.fillStyle = INK; const lh = t.s * 1.6, top = by + 74 + (bh - 74 - lh * t.lines.length) / 2 + lh / 2;
+  t.lines.forEach((l, i) => c.fillText(l, bx + bw / 2, top + lh * i));
+
+  // ラッキーアクション
+  const ay = 880, ah = 80;
+  c.fillStyle = "#FFF6E0"; c.strokeStyle = GOLD; c.lineWidth = 2.5; rrect(c, 80, ay, W - 160, ah, ah / 2); c.fill(); c.stroke();
+  c.fillStyle = GOLD; rrect(c, 104, ay + 16, 240, 48, 24); c.fill();
+  c.fillStyle = "#fff"; c.font = `900 25px "Zen Maru Gothic"`; c.fillText("ラッキーアクション", 224, ay + 41);
+  const atxt = act || "深呼吸をひとつ";
+  c.font = `900 22px "Zen Maru Gothic"`;
+  const at = c.measureText(atxt).width <= 580 ? fitText(c, atxt, 580, 1, 34, 22, 900) : fitText(c, atxt, 580, 2, 28, 20, 900);
+  c.fillStyle = INK; const alh = at.s * 1.3;
+  at.lines.forEach((l, i) => c.fillText(l, 672, ay + ah / 2 - alh * (at.lines.length - 1) / 2 + alh * i));
+
+  // 最下部
+  c.fillStyle = "#7A6A58"; c.font = `700 24px "Zen Maru Gothic"`;
+  c.fillText("あなたのAIは、どんなどうぶつを選ぶ？", W / 2, 1002);
+  return cv;
+}
+
+// ===== シェア用の文章 =====
+// X は日本語1文字を2としてカウントし上限280。URLは23固定。安全側に収める。
+function buildShareText(animal){
+  const m = (msg || "").replace(/\s+/g, " ").trim().slice(0, 50);
+  const a = (act || "").replace(/\s+/g, " ").trim().slice(0, 24);
+  let t = `今日のラッキーどうぶつは${animal.name}でした🌙`;
+  if (m) t += `\n${m}`;
+  if (a) t += `\nラッキーアクション：${a}`;
+  t += `\n${TAGS}\n${SITE}`;
+  return t;
+}
+
+(async () => {
+  const animal = ANIMALS[n];
+  if (!animal){
+    document.getElementById("app").innerHTML = '<p class="err">カードの情報が見つかりませんでした。<br><a href="./">どうぶつ占いのページ</a>から、もう一度AIに占ってもらってください。</p>';
+    return;
+  }
+  document.title = `今日のラッキーどうぶつは${animal.name}｜YOU+MORE! どうぶつ占い`;
+  // 商品写真。無い場合もカードは出す（枠だけ描く）
+  let photo = null;
+  try {
+    const im = new Image(); im.src = `img/uranai/card/${animal.id}.jpg`;
+    await im.decode(); photo = im;
+  } catch { photo = null; }
+  await Promise.all([
+    document.fonts.load(`700 150px "Kaisei Decol"`, "どうぶつ占い"),
+    document.fonts.load(`900 40px "Zen Maru Gothic"`, "あ"),
+    document.fonts.load(`700 40px "Zen Maru Gothic"`, "あ"),
+  ]).catch(() => {});
+  const cv = await draw(animal, photo);
+  const url = cv.toDataURL("image/png");
+  document.getElementById("card").src = url;
+  document.getElementById("save").href = url;
+
+  const item = document.getElementById("item");
+  item.href = animal.url; item.textContent = `${animal.name}の商品を見る`;
+
+  // X / Threads
+  const text = buildShareText(animal);
+  const enc = encodeURIComponent(text);
+  document.getElementById("toX").href  = `https://x.com/intent/post?text=${enc}`;
+  document.getElementById("toTh").href = `https://www.threads.net/intent/post?text=${enc}`;
+
+  // 投稿文のコピー
+  const copied = document.getElementById("copied");
+  document.getElementById("copyTxt").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      copied.textContent = "投稿文をコピーしました";
+    } catch {
+      copied.textContent = "コピーできませんでした";
+    }
+    setTimeout(() => copied.textContent = "", 2400);
+  });
+
+  // その他でシェア（LINEなど。画像つき）
+  cv.toBlob(blob => {
+    const file = new File([blob], "youmore-dobutsu-uranai.png", { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })){
+      const b = document.getElementById("share"); b.hidden = false;
+      b.onclick = () => navigator.share({ files: [file], text }).catch(() => {});
+    }
+  });
+})();
+</script>
+</body>
+</html>
